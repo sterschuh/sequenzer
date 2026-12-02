@@ -1,0 +1,252 @@
+import { useEffect, useRef, useState } from 'react'
+import './App.css'
+
+const beats = 16
+const ringCount = 8
+const tones = [261.63, 293.66, 329.63, 349.23, 392, 440, 493.88, 523.25]
+const toneNames = ['C4', 'D4', 'E4', 'F4', 'G4', 'A4', 'B4', 'C5']
+
+const instruments = [
+  { id: 'piano', name: 'Piano', icon: '♩' },
+  { id: 'marimba', name: 'Marimba', icon: '▦' },
+  { id: 'bell', name: 'Glockenspiel', icon: '◉' },
+  { id: 'bass', name: 'Bass', icon: '⌁' },
+  { id: 'organ', name: 'Organ', icon: '≋' },
+] as const
+
+type InstrumentId = (typeof instruments)[number]['id']
+type Notes = boolean[][]
+
+function polarPoint(cx: number, cy: number, radius: number, angle: number) {
+  const radians = (angle - 90) * Math.PI / 180
+  return { x: cx + radius * Math.cos(radians), y: cy + radius * Math.sin(radians) }
+}
+
+function App() {
+  const [notes, setNotes] = useState<Notes>(() =>
+    Array.from({ length: ringCount }, () => Array(beats).fill(false)),
+  )
+  const [bpm, setBpm] = useState(112)
+  const [instrument, setInstrument] = useState<InstrumentId>('piano')
+  const [playing, setPlaying] = useState(false)
+  const [currentBeat, setCurrentBeat] = useState(-1)
+  const audioRef = useRef<AudioContext | null>(null)
+  const timerRef = useRef<number | null>(null)
+
+  const playTone = (frequency: number) => {
+    const context = audioRef.current ?? new AudioContext()
+    audioRef.current = context
+    if (context.state === 'suspended') void context.resume()
+
+    const now = context.currentTime
+    const master = context.createGain()
+    master.connect(context.destination)
+
+    const addOscillator = (
+      type: OscillatorType,
+      frequencyMultiplier: number,
+      volume: number,
+      attack: number,
+      decay: number,
+    ) => {
+      const oscillator = context.createOscillator()
+      const gain = context.createGain()
+      oscillator.type = type
+      oscillator.frequency.value = frequency * frequencyMultiplier
+      gain.gain.setValueAtTime(0.0001, now)
+      gain.gain.exponentialRampToValueAtTime(volume, now + attack)
+      gain.gain.exponentialRampToValueAtTime(0.0001, now + decay)
+      oscillator.connect(gain)
+      gain.connect(master)
+      oscillator.start(now)
+      oscillator.stop(now + decay + 0.05)
+    }
+
+    if (instrument === 'bell') {
+      master.gain.setValueAtTime(0.34, now)
+      master.gain.exponentialRampToValueAtTime(0.0001, now + 1.15)
+      addOscillator('sine', 1, 0.7, 0.002, 1.12)
+      addOscillator('sine', 2.01, 0.22, 0.002, 0.72)
+      addOscillator('sine', 3.97, 0.12, 0.002, 0.48)
+    } else if (instrument === 'bass') {
+      master.gain.setValueAtTime(0.32, now)
+      master.gain.exponentialRampToValueAtTime(0.0001, now + 0.38)
+      const filter = context.createBiquadFilter()
+      filter.type = 'lowpass'
+      filter.frequency.setValueAtTime(900, now)
+      filter.frequency.exponentialRampToValueAtTime(180, now + 0.35)
+      filter.connect(master)
+      const oscillator = context.createOscillator()
+      const gain = context.createGain()
+      oscillator.type = 'sawtooth'
+      oscillator.frequency.value = frequency / 2
+      gain.gain.setValueAtTime(0.0001, now)
+      gain.gain.exponentialRampToValueAtTime(0.7, now + 0.012)
+      gain.gain.exponentialRampToValueAtTime(0.0001, now + 0.38)
+      oscillator.connect(gain)
+      gain.connect(filter)
+      oscillator.start(now)
+      oscillator.stop(now + 0.42)
+    } else if (instrument === 'organ') {
+      master.gain.setValueAtTime(0.28, now)
+      master.gain.exponentialRampToValueAtTime(0.0001, now + 0.62)
+      addOscillator('sine', 1, 0.42, 0.018, 0.62)
+      addOscillator('sine', 2, 0.15, 0.018, 0.62)
+      addOscillator('sine', 3, 0.08, 0.018, 0.62)
+    } else if (instrument === 'marimba') {
+      master.gain.setValueAtTime(0.38, now)
+      master.gain.exponentialRampToValueAtTime(0.0001, now + 0.48)
+      addOscillator('triangle', 1, 0.58, 0.002, 0.44)
+      addOscillator('sine', 3.98, 0.12, 0.002, 0.15)
+    } else {
+      master.gain.setValueAtTime(0.34, now)
+      master.gain.exponentialRampToValueAtTime(0.0001, now + 0.75)
+      addOscillator('triangle', 1, 0.52, 0.008, 0.72)
+      addOscillator('sine', 2, 0.12, 0.006, 0.28)
+      addOscillator('sine', 3, 0.04, 0.004, 0.16)
+    }
+  }
+
+  useEffect(() => {
+    if (!playing) {
+      if (timerRef.current !== null) window.clearInterval(timerRef.current)
+      setCurrentBeat(-1)
+      return
+    }
+
+    const step = (beat: number) => {
+      setCurrentBeat(beat)
+      notes.forEach((ring, ringIndex) => {
+        if (ring[beat]) playTone(tones[ringIndex])
+      })
+    }
+
+    let beat = 0
+    step(beat)
+    const interval = (60 / bpm / 4) * 1000
+    timerRef.current = window.setInterval(() => {
+      beat = (beat + 1) % beats
+      step(beat)
+    }, interval)
+
+    return () => {
+      if (timerRef.current !== null) window.clearInterval(timerRef.current)
+    }
+  }, [playing, bpm, notes, instrument])
+
+  const toggleNote = (ring: number, beat: number) => {
+    setNotes((previous) => previous.map((row, rowIndex) =>
+      rowIndex === ring ? row.map((value, beatIndex) => beatIndex === beat ? !value : value) : row,
+    ))
+    if (!notes[ring][beat]) playTone(tones[ring])
+  }
+
+  const clear = () => {
+    setNotes(Array.from({ length: ringCount }, () => Array(beats).fill(false)))
+  }
+
+  const cx = 300
+  const cy = 300
+
+  return (
+    <main className="app-shell">
+      <header className="topbar">
+        <div className="brand"><span className="brand-mark">◉</span> ORBIT</div>
+        <div className="header-controls">
+          <label className="instrument-control">
+            <span>INSTRUMENT</span>
+            <select value={instrument} onChange={(event) => setInstrument(event.target.value as InstrumentId)}>
+              {instruments.map((item) => (
+                <option key={item.id} value={item.id}>{item.icon}  {item.name}</option>
+              ))}
+            </select>
+          </label>
+          <div className="bpm-control">
+            <label htmlFor="bpm">BPM</label>
+            <button aria-label="Decrease BPM" onClick={() => setBpm((value) => Math.max(40, value - 4))}>−</button>
+            <input id="bpm" type="number" min="40" max="240" value={bpm} onChange={(event) => setBpm(Math.min(240, Math.max(40, Number(event.target.value))))} />
+            <button aria-label="Increase BPM" onClick={() => setBpm((value) => Math.min(240, value + 4))}>+</button>
+          </div>
+        </div>
+        <button className="clear-button" onClick={clear}>CLEAR</button>
+      </header>
+
+      <section className="sequencer-layout">
+        <aside className="tone-list">
+          {toneNames.map((name, index) => (
+            <button key={name} onClick={() => playTone(tones[index])} className="tone-row">
+              <span className="tone-dot" style={{ '--ring-color': `hsl(${index * 28 + 176} 72% 62%)` } as React.CSSProperties} />
+              <span>{name}</span>
+            </button>
+          ))}
+        </aside>
+
+        <div className="orbit-wrap">
+          <svg className="orbit" viewBox="0 0 600 600" role="grid" aria-label="Circular 16-step sequencer">
+            {Array.from({ length: ringCount }, (_, ring) => {
+              const radius = 58 + ring * 25
+              return <circle key={`ring-${ring}`} cx={cx} cy={cy} r={radius} className="ring-line" />
+            })}
+
+            {Array.from({ length: beats }, (_, beat) => {
+              const angle = beat * (360 / beats)
+              const start = polarPoint(cx, cy, 58, angle)
+              const end = polarPoint(cx, cy, 235, angle)
+              const label = polarPoint(cx, cy, 254, angle)
+              const active = currentBeat === beat
+              return (
+                <g key={`beat-${beat}`}>
+                  <line x1={start.x} y1={start.y} x2={end.x} y2={end.y} className={active ? 'beat-line active' : 'beat-line'} />
+                  <text x={label.x} y={label.y} className={active ? 'beat-number active' : 'beat-number'}>{String(beat + 1).padStart(2, '0')}</text>
+                </g>
+              )
+            })}
+
+            {notes.flatMap((ring, ringIndex) => ring.map((active, beatIndex) => {
+              if (!active) return null
+              const radius = 58 + ringIndex * 25
+              const point = polarPoint(cx, cy, radius, beatIndex * (360 / beats))
+              const size = ringIndex === ringCount - 1 ? 11 : 10
+              return <circle key={`${ringIndex}-${beatIndex}`} cx={point.x} cy={point.y} r={size} className="note-ball" />
+            }))}
+
+            {Array.from({ length: ringCount * beats }, (_, index) => {
+              const ring = Math.floor(index / beats)
+              const beat = index % beats
+              const radius = 58 + ring * 25
+              const point = polarPoint(cx, cy, radius, beat * (360 / beats))
+              return (
+                <circle
+                  key={`hit-${ring}-${beat}`}
+                  cx={point.x}
+                  cy={point.y}
+                  r="13"
+                  className="hit-target"
+                  role="button"
+                  aria-label={`Ring ${ring + 1}, beat ${beat + 1}`}
+                  tabIndex={0}
+                  onClick={() => toggleNote(ring, beat)}
+                  onKeyDown={(event) => {
+                    if (event.key === 'Enter' || event.key === ' ') toggleNote(ring, beat)
+                  }}
+                />
+              )
+            })}
+
+            <circle cx={cx} cy={cy} r="32" className="center-core" />
+            <text x={cx} y={cy - 2} className="center-label">{String(currentBeat + 1).padStart(2, '0')}</text>
+            <text x={cx} y={cy + 18} className="center-sub">STEP</text>
+          </svg>
+        </div>
+
+        <div className="transport">
+          <button className={playing ? 'play-button playing' : 'play-button'} onClick={() => setPlaying((value) => !value)} aria-label={playing ? 'Stop sequencer' : 'Play sequencer'}>
+            <span>{playing ? '■' : '▶'}</span>
+          </button>
+        </div>
+      </section>
+    </main>
+  )
+}
+
+export default App

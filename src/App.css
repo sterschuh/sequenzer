@@ -1,0 +1,129 @@
+.app-shell {
+  min-height: 100svh;
+  color: #eaf1ff;
+  background:
+    radial-gradient(circle at 50% 58%, rgba(54, 93, 117, 0.12), transparent 28%),
+    linear-gradient(135deg, #11171d 0%, #0b1014 55%, #10151a 100%);
+  font-family: Inter, ui-sans-serif, system-ui, -apple-system, sans-serif;
+}
+
+.topbar {
+  height: 78px;
+  display: grid;
+  grid-template-columns: 1fr auto 1fr;
+  align-items: center;
+  padding: 0 42px;
+  border-bottom: 1px solid rgba(185, 220, 234, 0.09);
+}
+
+.brand { font-size: 20px; letter-spacing: 0.32em; font-weight: 700; }
+.brand-mark { color: #9ed3c7; margin-right: 10px; }
+
+.bpm-control { display: flex; align-items: center; gap: 8px; }
+.bpm-control label { color: #87949e; font-size: 11px; letter-spacing: 0.18em; margin-right: 5px; }
+.bpm-control button, .bpm-control input {
+  height: 38px;
+  border: 1px solid rgba(176, 205, 216, 0.12);
+  background: rgba(255,255,255,0.025);
+  color: #dce7e9;
+}
+.bpm-control button { width: 38px; cursor: pointer; border-radius: 50%; }
+.bpm-control input { width: 64px; text-align: center; border-radius: 6px; font-size: 16px; }
+.bpm-control input::-webkit-inner-spin-button { display: none; }
+
+.clear-button { justify-self: end; border: 0; background: transparent; color: #7f9099; font-size: 11px; letter-spacing: 0.16em; cursor: pointer; }
+.clear-button:hover { color: #dce7e9; }
+
+.header-controls { display: flex; align-items: center; gap: 18px; }
+.instrument-control { display: flex; flex-direction: column; gap: 3px; }
+.instrument-control span { color: #87949e; font-size: 8px; letter-spacing: 0.18em; }
+.instrument-control select {
+  height: 38px;
+  min-width: 150px;
+  padding: 0 34px 0 12px;
+  border: 1px solid rgba(176, 205, 216, 0.12);
+  border-radius: 6px;
+  background: #171e22;
+  color: #dce7e9;
+  font-size: 13px;
+  cursor: pointer;
+}
+
+.sequencer-layout {
+  min-height: calc(100svh - 78px);
+  display: grid;
+  grid-template-columns: 160px minmax(380px, 680px) 160px;
+  align-items: center;
+  justify-content: center;
+  gap: clamp(18px, 4vw, 56px);
+  padding: 22px 32px;
+  box-sizing: border-box;
+}
+
+.tone-list { display: flex; flex-direction: column; align-self: center; gap: 11px; }
+.tone-row {
+  display: flex;
+  align-items: center;
+  gap: 12px;
+  border: 0;
+  background: transparent;
+  color: #8d9ba3;
+  font-size: 12px;
+  letter-spacing: 0.12em;
+  cursor: pointer;
+  text-align: left;
+}
+.tone-row:hover { color: #edf7f7; }
+.tone-dot { width: 7px; height: 7px; border-radius: 50%; background: var(--ring-color); box-shadow: 0 0 12px var(--ring-color); }
+
+.orbit-wrap { width: min(70vh, 62vw, 680px); aspect-ratio: 1; justify-self: center; }
+.orbit { width: 100%; height: 100%; overflow: visible; }
+.ring-line { fill: none; stroke: rgba(174, 203, 210, 0.15); stroke-width: 1; }
+.beat-line { stroke: rgba(174, 203, 210, 0.09); stroke-width: 1; transition: stroke 120ms ease; }
+.beat-line.active { stroke: rgba(176, 228, 215, 0.48); stroke-width: 1.5; }
+.beat-number { fill: #67777f; font-size: 9px; text-anchor: middle; dominant-baseline: middle; letter-spacing: 0.08em; }
+.beat-number.active { fill: #bde2d8; }
+
+.hit-target { fill: transparent; cursor: pointer; outline: none; }
+.hit-target:hover { fill: rgba(178, 218, 208, 0.08); stroke: rgba(178, 218, 208, 0.18); stroke-width: 1; }
+.hit-target:focus-visible { stroke: #bde2d8; stroke-width: 2; }
+.note-ball { fill: #acd7cb; stroke: #d5eee7; stroke-width: 2; filter: drop-shadow(0 0 8px rgba(133, 213, 192, 0.72)); pointer-events: none; }
+.center-core { fill: #141c21; stroke: rgba(176, 205, 216, 0.18); stroke-width: 1; }
+.center-label { fill: #dceae8; text-anchor: middle; font-size: 22px; font-weight: 300; letter-spacing: 0.12em; }
+.center-sub { fill: #71818a; text-anchor: middle; font-size: 7px; letter-spacing: 0.28em; }
+
+.transport { display: flex; justify-content: center; }
+.play-button {
+  width: 82px;
+  height: 82px;
+  border-radius: 50%;
+  border: 1px solid rgba(170, 214, 203, 0.28);
+  background: radial-gradient(circle at 45% 40%, #1c292b, #111719 72%);
+  color: #b7dcd1;
+  cursor: pointer;
+  box-shadow: 0 12px 36px rgba(0,0,0,0.28), inset 0 0 18px rgba(157, 212, 196, 0.04);
+  font-size: 20px;
+}
+.play-button span { display: inline-block; transform: translateX(2px); }
+.play-button.playing { color: #dff4ed; box-shadow: 0 0 28px rgba(129, 205, 183, 0.16), inset 0 0 18px rgba(157, 212, 196, 0.08); }
+.play-button.playing span { transform: none; }
+
+@media (max-width: 800px) {
+  .topbar { height: 68px; grid-template-columns: 1fr auto; padding: 0 18px; }
+  .brand { font-size: 16px; }
+  .header-controls { gap: 8px; }
+  .instrument-control span { display: none; }
+  .instrument-control select { min-width: 130px; height: 36px; }
+  .bpm-control { grid-row: 2; position: fixed; z-index: 10; bottom: 18px; left: 18px; padding: 7px; border-radius: 30px; background: rgba(10,15,17,0.92); backdrop-filter: blur(12px); }
+  .bpm-control label { display: none; }
+  .bpm-control button { width: 34px; height: 34px; }
+  .bpm-control input { height: 34px; }
+  .clear-button { display: none; }
+  .sequencer-layout { min-height: calc(100svh - 68px); grid-template-columns: 1fr; padding: 10px 8px 92px; }
+  .orbit-wrap { width: min(94vw, 62vh); }
+  .tone-list { position: fixed; left: 8px; top: 82px; z-index: 4; gap: 5px; }
+  .tone-row { font-size: 9px; gap: 6px; }
+  .tone-dot { width: 5px; height: 5px; }
+  .transport { position: fixed; z-index: 10; right: 18px; bottom: 18px; }
+  .play-button { width: 58px; height: 58px; }
+}
