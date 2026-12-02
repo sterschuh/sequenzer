@@ -17,7 +17,7 @@
 }
 
 .brand { display: flex; align-items: center; gap: 12px; font-size: 18px; letter-spacing: 0.08em; font-weight: 700; }
-.brand-logo { width: 46px; height: 46px; border-radius: 8px; }
+.brand-logo { width: 46px; height: 46px; object-fit: contain; }
 .brand-mark { color: #9ed3c7; margin-right: 10px; }
 
 .bpm-control { display: flex; align-items: center; gap: 8px; }
