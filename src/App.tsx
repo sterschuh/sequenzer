@@ -151,7 +151,10 @@ function App() {
   return (
     <main className="app-shell">
       <header className="topbar">
-        <div className="brand"><span className="brand-mark">◉</span> ORBIT</div>
+        <div className="brand">
+          <img className="brand-logo" src={`${import.meta.env.BASE_URL}pg3-logo.svg`} alt="PG3" />
+          <span>PG3 Sequenzer</span>
+        </div>
         <div className="header-controls">
           <label className="instrument-control">
             <span>INSTRUMENT</span>
