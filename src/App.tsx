@@ -41,6 +41,7 @@ function App() {
     x: number
     y: number
   } | null>(null)
+  const [isFullscreen, setIsFullscreen] = useState(false)
   const audioRef = useRef<AudioContext | null>(null)
   const timerRef = useRef<number | null>(null)
   const orbitRef = useRef<SVGSVGElement | null>(null)
@@ -154,6 +155,37 @@ function App() {
         : row,
     ))
     if (!notes[ring][beat]) playTone(tones[ring])
+  }
+
+  type FullscreenDocument = Document & {
+    webkitFullscreenElement?: Element | null
+    webkitExitFullscreen?: () => Promise<void> | void
+    webkitFullscreenEnabled?: boolean
+  }
+  type FullscreenElement = HTMLElement & { webkitRequestFullscreen?: () => Promise<void> | void }
+
+  const fullscreenDoc = document as FullscreenDocument
+  const canFullscreen = Boolean(document.fullscreenEnabled || fullscreenDoc.webkitFullscreenEnabled)
+
+  useEffect(() => {
+    const update = () => setIsFullscreen(Boolean(document.fullscreenElement || fullscreenDoc.webkitFullscreenElement))
+    document.addEventListener('fullscreenchange', update)
+    document.addEventListener('webkitfullscreenchange', update)
+    return () => {
+      document.removeEventListener('fullscreenchange', update)
+      document.removeEventListener('webkitfullscreenchange', update)
+    }
+  }, [fullscreenDoc])
+
+  const toggleFullscreen = () => {
+    if (document.fullscreenElement || fullscreenDoc.webkitFullscreenElement) {
+      if (document.exitFullscreen) void document.exitFullscreen()
+      else void fullscreenDoc.webkitExitFullscreen?.()
+      return
+    }
+    const root = document.documentElement as FullscreenElement
+    if (root.requestFullscreen) void root.requestFullscreen()
+    else void root.webkitRequestFullscreen?.()
   }
 
   const clear = () => {
@@ -284,7 +316,23 @@ function App() {
             <button aria-label="Increase BPM" onClick={() => setBpm((value) => Math.min(240, value + 4))}>+</button>
           </div>
         </div>
-        <button className="clear-button" onClick={clear}>CLEAR</button>
+        <div className="header-actions">
+          <button className="clear-button" onClick={clear}>CLEAR</button>
+          {canFullscreen && (
+            <button
+              className="fullscreen-button"
+              onClick={toggleFullscreen}
+              aria-label={isFullscreen ? 'Vollbild beenden' : 'Vollbild'}
+              title={isFullscreen ? 'Vollbild beenden' : 'Vollbild'}
+            >
+              <svg viewBox="0 0 24 24" aria-hidden="true">
+                {isFullscreen
+                  ? <path d="M9 4v5H4M15 4v5h5M9 20v-5H4M15 20v-5h5" />
+                  : <path d="M4 9V4h5M20 9V4h-5M4 15v5h5M20 15v5h-5" />}
+              </svg>
+            </button>
+          )}
+        </div>
       </header>
 
       <section className="sequencer-layout">

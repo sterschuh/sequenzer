@@ -34,6 +34,10 @@
 
 .clear-button { justify-self: end; border: 0; background: transparent; color: #7f9099; font-size: 11px; letter-spacing: 0.16em; cursor: pointer; }
 .clear-button:hover { color: #dce7e9; }
+.header-actions { justify-self: end; display: flex; align-items: center; gap: 18px; }
+.fullscreen-button { width: 38px; height: 38px; display: grid; place-items: center; padding: 0; border: 1px solid rgba(176, 205, 216, 0.12); border-radius: 50%; background: rgba(255,255,255,0.025); color: #9fb0b7; cursor: pointer; }
+.fullscreen-button:hover { color: #dce7e9; }
+.fullscreen-button svg { width: 18px; height: 18px; fill: none; stroke: currentColor; stroke-width: 1.8; stroke-linecap: round; stroke-linejoin: round; }
 
 .header-controls { display: flex; align-items: center; gap: 18px; }
 .instrument-control { display: flex; flex-direction: column; gap: 3px; }
@@ -119,7 +123,8 @@
 .play-button.playing span { transform: none; }
 
 @media (max-width: 800px) {
-  .topbar { height: 68px; grid-template-columns: 1fr auto; padding: 0 18px; }
+  .topbar { height: 68px; grid-template-columns: 1fr auto auto; gap: 10px; padding: 0 18px; }
+  .header-actions { gap: 0; }
   .brand { font-size: 16px; }
   .header-controls { gap: 8px; }
   .instrument-control span { display: none; }
