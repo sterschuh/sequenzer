@@ -4,18 +4,17 @@ import './App.css'
 const beats = 16
 const ringCount = 8
 const tones = [261.63, 293.66, 329.63, 349.23, 392, 440, 493.88, 523.25]
-const toneNames = ['C4', 'D4', 'E4', 'F4', 'G4', 'A4', 'B4', 'C5']
 
 const instruments = [
-  { id: 'piano', name: 'Piano', icon: '♩' },
-  { id: 'marimba', name: 'Marimba', icon: '▦' },
-  { id: 'bell', name: 'Glockenspiel', icon: '◉' },
-  { id: 'bass', name: 'Bass', icon: '⌁' },
-  { id: 'organ', name: 'Organ', icon: '≋' },
+  { id: 'piano', name: 'Piano', icon: '♩', color: '#F2B49B' },
+  { id: 'marimba', name: 'Marimba', icon: '▦', color: '#E6C65A' },
+  { id: 'bell', name: 'Glockenspiel', icon: '◉', color: '#7FD8DD' },
+  { id: 'bass', name: 'Bass', icon: '⌁', color: '#A99AE8' },
+  { id: 'organ', name: 'Orgel', icon: '≋', color: '#91CFA1' },
 ] as const
 
 type InstrumentId = (typeof instruments)[number]['id']
-type Notes = boolean[][]
+type Notes = (InstrumentId | null)[][]
 
 function polarPoint(cx: number, cy: number, radius: number, angle: number) {
   const radians = (angle - 90) * Math.PI / 180
@@ -24,7 +23,7 @@ function polarPoint(cx: number, cy: number, radius: number, angle: number) {
 
 function App() {
   const [notes, setNotes] = useState<Notes>(() =>
-    Array.from({ length: ringCount }, () => Array(beats).fill(false)),
+    Array.from({ length: ringCount }, () => Array<InstrumentId | null>(beats).fill(null)),
   )
   const [bpm, setBpm] = useState(112)
   const [instrument, setInstrument] = useState<InstrumentId>('piano')
@@ -33,7 +32,7 @@ function App() {
   const audioRef = useRef<AudioContext | null>(null)
   const timerRef = useRef<number | null>(null)
 
-  const playTone = (frequency: number) => {
+  const playTone = (frequency: number, toneInstrument: InstrumentId = instrument) => {
     const context = audioRef.current ?? new AudioContext()
     audioRef.current = context
     if (context.state === 'suspended') void context.resume()
@@ -62,13 +61,13 @@ function App() {
       oscillator.stop(now + decay + 0.05)
     }
 
-    if (instrument === 'bell') {
+    if (toneInstrument === 'bell') {
       master.gain.setValueAtTime(0.34, now)
       master.gain.exponentialRampToValueAtTime(0.0001, now + 1.15)
       addOscillator('sine', 1, 0.7, 0.002, 1.12)
       addOscillator('sine', 2.01, 0.22, 0.002, 0.72)
       addOscillator('sine', 3.97, 0.12, 0.002, 0.48)
-    } else if (instrument === 'bass') {
+    } else if (toneInstrument === 'bass') {
       master.gain.setValueAtTime(0.32, now)
       master.gain.exponentialRampToValueAtTime(0.0001, now + 0.38)
       const filter = context.createBiquadFilter()
@@ -87,13 +86,13 @@ function App() {
       gain.connect(filter)
       oscillator.start(now)
       oscillator.stop(now + 0.42)
-    } else if (instrument === 'organ') {
+    } else if (toneInstrument === 'organ') {
       master.gain.setValueAtTime(0.28, now)
       master.gain.exponentialRampToValueAtTime(0.0001, now + 0.62)
       addOscillator('sine', 1, 0.42, 0.018, 0.62)
       addOscillator('sine', 2, 0.15, 0.018, 0.62)
       addOscillator('sine', 3, 0.08, 0.018, 0.62)
-    } else if (instrument === 'marimba') {
+    } else if (toneInstrument === 'marimba') {
       master.gain.setValueAtTime(0.38, now)
       master.gain.exponentialRampToValueAtTime(0.0001, now + 0.48)
       addOscillator('triangle', 1, 0.58, 0.002, 0.44)
@@ -117,7 +116,8 @@ function App() {
     const step = (beat: number) => {
       setCurrentBeat(beat)
       notes.forEach((ring, ringIndex) => {
-        if (ring[beat]) playTone(tones[ringIndex])
+        const toneInstrument = ring[beat]
+        if (toneInstrument) playTone(tones[ringIndex], toneInstrument)
       })
     }
 
@@ -136,13 +136,15 @@ function App() {
 
   const toggleNote = (ring: number, beat: number) => {
     setNotes((previous) => previous.map((row, rowIndex) =>
-      rowIndex === ring ? row.map((value, beatIndex) => beatIndex === beat ? !value : value) : row,
+      rowIndex === ring
+        ? row.map((value, beatIndex) => beatIndex === beat ? (value ? null : instrument) : value)
+        : row,
     ))
     if (!notes[ring][beat]) playTone(tones[ring])
   }
 
   const clear = () => {
-    setNotes(Array.from({ length: ringCount }, () => Array(beats).fill(false)))
+    setNotes(Array.from({ length: ringCount }, () => Array<InstrumentId | null>(beats).fill(null)))
   }
 
   const cx = 300
@@ -156,14 +158,6 @@ function App() {
           <span>PG3 Sequenzer</span>
         </div>
         <div className="header-controls">
-          <label className="instrument-control">
-            <span>INSTRUMENT</span>
-            <select value={instrument} onChange={(event) => setInstrument(event.target.value as InstrumentId)}>
-              {instruments.map((item) => (
-                <option key={item.id} value={item.id}>{item.icon}  {item.name}</option>
-              ))}
-            </select>
-          </label>
           <div className="bpm-control">
             <label htmlFor="bpm">BPM</label>
             <button aria-label="Decrease BPM" onClick={() => setBpm((value) => Math.max(40, value - 4))}>−</button>
@@ -175,13 +169,19 @@ function App() {
       </header>
 
       <section className="sequencer-layout">
-        <aside className="tone-list">
-          {toneNames.map((name, index) => (
-            <button key={name} onClick={() => playTone(tones[index])} className="tone-row">
-              <span className="tone-dot" style={{ '--ring-color': `hsl(${index * 28 + 176} 72% 62%)` } as React.CSSProperties} />
-              <span>{name}</span>
-            </button>
+        <aside className="instrument-palette" aria-label="Instrument-Kugeln">
+          {instruments.map((item) => (
+            <button
+              key={item.id}
+              type="button"
+              className={instrument === item.id ? 'instrument-ball active' : 'instrument-ball'}
+              style={{ '--ball-color': item.color } as React.CSSProperties}
+              onClick={() => setInstrument(item.id)}
+              aria-label={item.name}
+              title={item.name}
+            />
           ))}
+          <span className="palette-name">{instruments.find((item) => item.id === instrument)?.name}</span>
         </aside>
 
         <div className="orbit-wrap">
@@ -210,7 +210,8 @@ function App() {
               const radius = 58 + ringIndex * 25
               const point = polarPoint(cx, cy, radius, beatIndex * (360 / beats))
               const size = ringIndex === ringCount - 1 ? 11 : 10
-              return <circle key={`${ringIndex}-${beatIndex}`} cx={point.x} cy={point.y} r={size} className="note-ball" />
+              const ballColor = instruments.find((item) => item.id === active)?.color ?? '#acd7cb'
+              return <circle key={`${ringIndex}-${beatIndex}`} cx={point.x} cy={point.y} r={size} className="note-ball" style={{ fill: ballColor }} />
             }))}
 
             {Array.from({ length: ringCount * beats }, (_, index) => {
