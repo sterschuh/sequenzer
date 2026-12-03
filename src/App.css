@@ -59,11 +59,11 @@
 .sequencer-layout {
   min-height: calc(100svh - 78px);
   display: grid;
-  grid-template-columns: 160px minmax(380px, 680px) 160px;
+  grid-template-columns: 110px minmax(0, 1fr) 110px;
   align-items: center;
   justify-content: center;
-  gap: clamp(18px, 4vw, 56px);
-  padding: 22px 32px;
+  gap: clamp(12px, 2vw, 32px);
+  padding: 14px 24px;
   box-sizing: border-box;
 }
 
@@ -83,13 +83,16 @@
 .tone-row:hover { color: #edf7f7; }
 .tone-dot { width: 7px; height: 7px; border-radius: 50%; background: var(--ring-color); box-shadow: 0 0 12px var(--ring-color); }
 
-.orbit-wrap { width: min(70vh, 62vw, 680px); aspect-ratio: 1; justify-self: center; }
+.orbit-wrap { width: min(calc(100svh - 78px - 28px), 100%, 1000px); aspect-ratio: 1; justify-self: center; }
 .orbit { width: 100%; height: 100%; overflow: visible; }
 .ring-line { fill: none; stroke: rgba(174, 203, 210, 0.15); stroke-width: 1; }
 .beat-line { stroke: rgba(174, 203, 210, 0.09); stroke-width: 1; transition: stroke 120ms ease; }
 .beat-line.active { stroke: rgba(176, 228, 215, 0.48); stroke-width: 1.5; }
 .beat-number { fill: #67777f; font-size: 9px; text-anchor: middle; dominant-baseline: middle; letter-spacing: 0.08em; }
 .beat-number.active { fill: #bde2d8; }
+.tone-label { pointer-events: none; }
+.tone-label circle { fill: #0e1418; stroke: rgba(174, 203, 210, 0.15); stroke-width: 1; }
+.tone-label text { fill: #8fa3aa; font-size: 9px; font-weight: 600; text-anchor: middle; dominant-baseline: central; }
 
 .hit-target { fill: transparent; cursor: pointer; outline: none; }
 .hit-target:hover { fill: rgba(178, 218, 208, 0.08); stroke: rgba(178, 218, 208, 0.18); stroke-width: 1; }
@@ -127,10 +130,34 @@
   .bpm-control input { height: 34px; }
   .clear-button { display: none; }
   .sequencer-layout { min-height: calc(100svh - 68px); grid-template-columns: 1fr; padding: 10px 8px 92px; }
-  .orbit-wrap { width: min(94vw, 62vh); }
+  .orbit-wrap { width: min(96vw, 72svh); }
   .tone-list { position: fixed; left: 8px; top: 82px; z-index: 4; gap: 5px; }
   .tone-row { font-size: 9px; gap: 6px; }
   .tone-dot { width: 5px; height: 5px; }
   .transport { position: fixed; z-index: 10; right: 18px; bottom: 18px; }
   .play-button { width: 58px; height: 58px; }
+}
+
+/* Drag & Drop (Touch / iPad) */
+.orbit,
+.instrument-palette,
+.instrument-ball {
+  touch-action: none;
+  -webkit-user-select: none;
+  user-select: none;
+  -webkit-touch-callout: none;
+  -webkit-tap-highlight-color: transparent;
+}
+.drag-ghost {
+  position: fixed;
+  z-index: 1000;
+  width: 44px;
+  height: 44px;
+  margin: -22px 0 0 -22px;
+  border: 2px solid rgba(255,255,255,0.5);
+  border-radius: 50%;
+  background: var(--ghost-color, #acd7cb);
+  box-shadow: inset -5px -7px 10px rgba(0,0,0,0.16), 0 10px 24px rgba(0,0,0,0.35), 0 0 18px var(--ghost-color, #acd7cb);
+  pointer-events: none;
+  transform: scale(1.05);
 }

@@ -4,6 +4,11 @@ import './App.css'
 const beats = 16
 const ringCount = 8
 const tones = [261.63, 293.66, 329.63, 349.23, 392, 440, 493.88, 523.25]
+const toneNames = ['C', 'D', 'E', 'F', 'G', 'A', 'H', "C'"]
+const ringInner = 66
+const ringStep = 28
+const ringOuter = ringInner + (ringCount - 1) * ringStep
+const ringRadius = (ring: number) => ringInner + ring * ringStep
 
 const instruments = [
   { id: 'piano', name: 'Piano', icon: '♩', color: '#F2B49B' },
@@ -29,8 +34,16 @@ function App() {
   const [instrument, setInstrument] = useState<InstrumentId>('piano')
   const [playing, setPlaying] = useState(false)
   const [currentBeat, setCurrentBeat] = useState(-1)
+  const [dragging, setDragging] = useState<{
+    instrument: InstrumentId
+    fromRing: number | null
+    fromBeat: number | null
+    x: number
+    y: number
+  } | null>(null)
   const audioRef = useRef<AudioContext | null>(null)
   const timerRef = useRef<number | null>(null)
+  const orbitRef = useRef<SVGSVGElement | null>(null)
 
   const playTone = (frequency: number, toneInstrument: InstrumentId = instrument) => {
     const context = audioRef.current ?? new AudioContext()
@@ -147,8 +160,114 @@ function App() {
     setNotes(Array.from({ length: ringCount }, () => Array<InstrumentId | null>(beats).fill(null)))
   }
 
+
   const cx = 300
   const cy = 300
+
+  const getGridPosition = (clientX: number, clientY: number) => {
+    const svg = orbitRef.current
+    if (!svg) return null
+    const rect = svg.getBoundingClientRect()
+    const x = ((clientX - rect.left) / rect.width) * 600
+    const y = ((clientY - rect.top) / rect.height) * 600
+    const dx = x - cx
+    const dy = y - cy
+    const distance = Math.sqrt(dx * dx + dy * dy)
+    if (distance < ringInner - 18 || distance > ringOuter + 18) return null
+
+    const ring = Math.max(0, Math.min(ringCount - 1,
+      Math.round((distance - ringInner) / ringStep),
+    ))
+    let angle = Math.atan2(dy, dx) * 180 / Math.PI + 90
+    if (angle < 0) angle += 360
+    const beat = Math.max(0, Math.min(beats - 1,
+      Math.round(angle / (360 / beats)) % beats,
+    ))
+    return { ring, beat }
+  }
+
+  const dragRef = useRef<{
+    instrument: InstrumentId
+    fromRing: number | null
+    fromBeat: number | null
+    startX: number
+    startY: number
+    moved: boolean
+    tapOnly: boolean
+  } | null>(null)
+
+  const startBallDrag = (
+    event: React.PointerEvent,
+    toneInstrument: InstrumentId,
+    fromRing: number | null = null,
+    fromBeat: number | null = null,
+    tapOnly = false,
+  ) => {
+    if (event.pointerType === 'mouse' && event.button !== 0) return
+    event.preventDefault()
+    event.currentTarget.setPointerCapture?.(event.pointerId)
+    dragRef.current = {
+      instrument: toneInstrument,
+      fromRing,
+      fromBeat,
+      startX: event.clientX,
+      startY: event.clientY,
+      moved: false,
+      tapOnly,
+    }
+  }
+
+  const moveBallDrag = (event: React.PointerEvent) => {
+    const drag = dragRef.current
+    if (!drag) return
+    if (!drag.moved) {
+      const distance = Math.hypot(event.clientX - drag.startX, event.clientY - drag.startY)
+      if (distance < 8) return
+      drag.moved = true
+    }
+    if (drag.tapOnly) return
+    setDragging({
+      instrument: drag.instrument,
+      fromRing: drag.fromRing,
+      fromBeat: drag.fromBeat,
+      x: event.clientX,
+      y: event.clientY,
+    })
+  }
+
+  const endBallDrag = (event: React.PointerEvent, onTap?: () => void) => {
+    const drag = dragRef.current
+    dragRef.current = null
+    setDragging(null)
+    if (!drag) return
+
+    if (!drag.moved) {
+      onTap?.()
+      return
+    }
+    if (drag.tapOnly) return
+
+    const target = getGridPosition(event.clientX, event.clientY)
+    const fromGrid = drag.fromRing !== null && drag.fromBeat !== null
+    // Aus dem Kreis gezogen: Kugel aus dem Raster verschwindet einfach.
+    if (!target && !fromGrid) return
+
+    setNotes((previous) => previous.map((row, ringIndex) =>
+      row.map((value, beatIndex) => {
+        if (target && target.ring === ringIndex && target.beat === beatIndex) return drag.instrument
+        if (drag.fromRing === ringIndex && drag.fromBeat === beatIndex) return null
+        return value
+      }),
+    ))
+    if (target && (target.ring !== drag.fromRing || target.beat !== drag.fromBeat)) {
+      playTone(tones[target.ring], drag.instrument)
+    }
+  }
+
+  const cancelBallDrag = () => {
+    dragRef.current = null
+    setDragging(null)
+  }
 
   return (
     <main className="app-shell">
@@ -177,6 +296,13 @@ function App() {
               className={instrument === item.id ? 'instrument-ball active' : 'instrument-ball'}
               style={{ '--ball-color': item.color } as React.CSSProperties}
               onClick={() => setInstrument(item.id)}
+              onPointerDown={(event) => {
+                setInstrument(item.id)
+                startBallDrag(event, item.id)
+              }}
+              onPointerMove={moveBallDrag}
+              onPointerUp={(event) => endBallDrag(event)}
+              onPointerCancel={cancelBallDrag}
               aria-label={item.name}
               title={item.name}
             />
@@ -185,17 +311,17 @@ function App() {
         </aside>
 
         <div className="orbit-wrap">
-          <svg className="orbit" viewBox="0 0 600 600" role="grid" aria-label="Circular 16-step sequencer">
+          <svg className="orbit" viewBox="0 0 600 600" role="grid" aria-label="Circular 16-step sequencer" ref={orbitRef}>
             {Array.from({ length: ringCount }, (_, ring) => {
-              const radius = 58 + ring * 25
+              const radius = ringRadius(ring)
               return <circle key={`ring-${ring}`} cx={cx} cy={cy} r={radius} className="ring-line" />
             })}
 
             {Array.from({ length: beats }, (_, beat) => {
               const angle = beat * (360 / beats)
-              const start = polarPoint(cx, cy, 58, angle)
-              const end = polarPoint(cx, cy, 235, angle)
-              const label = polarPoint(cx, cy, 254, angle)
+              const start = polarPoint(cx, cy, ringInner, angle)
+              const end = polarPoint(cx, cy, ringOuter + 12, angle)
+              const label = polarPoint(cx, cy, ringOuter + 26, angle)
               const active = currentBeat === beat
               return (
                 <g key={`beat-${beat}`}>
@@ -205,11 +331,22 @@ function App() {
               )
             })}
 
+            {[0, 180].flatMap((angle) => toneNames.map((name, ring) => {
+              const point = polarPoint(cx, cy, ringRadius(ring), angle)
+              return (
+                <g key={`tone-${angle}-${ring}`} className="tone-label">
+                  <circle cx={point.x} cy={point.y} r="8" />
+                  <text x={point.x} y={point.y}>{name}</text>
+                </g>
+              )
+            }))}
+
             {notes.flatMap((ring, ringIndex) => ring.map((active, beatIndex) => {
               if (!active) return null
-              const radius = 58 + ringIndex * 25
+              if (dragging && dragging.fromRing === ringIndex && dragging.fromBeat === beatIndex) return null
+              const radius = ringRadius(ringIndex)
               const point = polarPoint(cx, cy, radius, beatIndex * (360 / beats))
-              const size = ringIndex === ringCount - 1 ? 11 : 10
+              const size = ringIndex === ringCount - 1 ? 13 : 12
               const ballColor = instruments.find((item) => item.id === active)?.color ?? '#acd7cb'
               return <circle key={`${ringIndex}-${beatIndex}`} cx={point.x} cy={point.y} r={size} className="note-ball" style={{ fill: ballColor }} />
             }))}
@@ -217,22 +354,30 @@ function App() {
             {Array.from({ length: ringCount * beats }, (_, index) => {
               const ring = Math.floor(index / beats)
               const beat = index % beats
-              const radius = 58 + ring * 25
+              const radius = ringRadius(ring)
               const point = polarPoint(cx, cy, radius, beat * (360 / beats))
               return (
                 <circle
                   key={`hit-${ring}-${beat}`}
                   cx={point.x}
                   cy={point.y}
-                  r="13"
+                  r="14"
                   className="hit-target"
                   role="button"
                   aria-label={`Ring ${ring + 1}, beat ${beat + 1}`}
                   tabIndex={0}
-                  onClick={() => toggleNote(ring, beat)}
                   onKeyDown={(event) => {
                     if (event.key === 'Enter' || event.key === ' ') toggleNote(ring, beat)
                   }}
+                  onPointerDown={(event) => {
+                    const existing = notes[ring][beat]
+                    // Leere Felder: nur Tippen; belegte Felder: Tippen oder Ziehen.
+                    if (existing) startBallDrag(event, existing, ring, beat)
+                    else startBallDrag(event, instrument, null, null, true)
+                  }}
+                  onPointerMove={moveBallDrag}
+                  onPointerUp={(event) => endBallDrag(event, () => toggleNote(ring, beat))}
+                  onPointerCancel={cancelBallDrag}
                 />
               )
             })}
@@ -249,6 +394,17 @@ function App() {
           </button>
         </div>
       </section>
+
+      {dragging && (
+        <div
+          className="drag-ghost"
+          style={{
+            left: dragging.x,
+            top: dragging.y,
+            '--ghost-color': instruments.find((item) => item.id === dragging.instrument)?.color,
+          } as React.CSSProperties}
+        />
+      )}
     </main>
   )
 }
